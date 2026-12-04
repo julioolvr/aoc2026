@@ -1,8 +1,6 @@
 import * as fs from "fs";
 
 function sectionMatches(a: Array<string>, b: Array<string>) {
-  // console.log('    comparing sections', a.join(''), b.join(''));
-
   return a.every(
     (aColor, i) => b[i] === aColor || aColor === "?" || b[i] === "?",
   );
@@ -28,11 +26,12 @@ function splitBarcode(
 }
 
 function findMinimum(barcode: Array<string>): number {
-  // console.log("finding minimum for", barcode.join(""));
-
   lengthLoop: for (let length = 1; length < barcode.length; length++) {
     const sections = splitBarcode(barcode, length);
 
+    // Could combine the sections as we loop to avoid the double loop,
+    // e.g. r?? + ?v? becomes rv?, and then compare that with the next
+    // one and so on.
     for (let i = 0; i < sections.length - 1; i++) {
       for (let j = i + 1; j < sections.length; j++) {
         if (!sectionMatches(sections[i], sections[j])) {
@@ -41,16 +40,13 @@ function findMinimum(barcode: Array<string>): number {
       }
     }
 
-    // console.log("  found minimum", length);
     return length;
   }
-
-  // console.log("  did not find minimum", barcode.length);
 
   return barcode.length;
 }
 
-function readFile(filePath: string) {
+function readFile(filePath: string): Array<Array<string>> {
   return fs
     .readFileSync(filePath, { encoding: "utf8", flag: "r" })
     .split("\n")
@@ -62,4 +58,11 @@ function part1(barcodes: Array<Array<string>>): number {
   return barcodes.reduce((total, barcode) => findMinimum(barcode) + total, 0);
 }
 
-console.log(part1(readFile("./input.txt")));
+function part2(barcodes: Array<Array<string>>): number {
+  return findMinimum(barcodes.reduce((acc, a) => acc.concat(a), []))
+}
+
+const file = readFile("./input.txt");
+
+console.log(part1(file));
+console.log(part2(file));
