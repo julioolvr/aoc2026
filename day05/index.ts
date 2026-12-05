@@ -47,7 +47,9 @@ function press(value: number, button: Button): number {
       return Math.floor(value / button.value);
     case "replace":
       return Number(
-        value.toString().replaceAll(button.from.toString(), button.to.toString()),
+        value
+          .toString()
+          .replaceAll(button.from.toString(), button.to.toString()),
       );
     case "oct":
       return Number(value.toString(8));
@@ -71,29 +73,6 @@ function buttonToString(button: Button): string {
     case "bksp":
       return "[bksp]";
   }
-}
-
-function part1(buttons: Array<Button>): number {
-  const found = new Set<number>();
-
-  found.add(0);
-
-  for (let i = 0; i < buttons.length; i++) {
-    const oneButtonPress = press(0, buttons[i]);
-
-    found.add(oneButtonPress);
-
-    for (let j = 0; j < buttons.length; j++) {
-      const twoButtonPresses = press(oneButtonPress, buttons[j]);
-      found.add(twoButtonPresses);
-
-      for (let k = 0; k < buttons.length; k++) {
-        found.add(press(twoButtonPresses, buttons[k]));
-      }
-    }
-  }
-
-  return [...found].reduce((a, b) => a + b, 0);
 }
 
 function stringToButton(buttonString: string): Button {
@@ -147,4 +126,69 @@ function parseFile(filePath: string): Array<Button> {
   );
 }
 
+function part1(buttons: Array<Button>): number {
+  const found = new Set<number>();
+
+  found.add(0);
+
+  for (let i = 0; i < buttons.length; i++) {
+    const oneButtonPress = press(0, buttons[i]);
+
+    found.add(oneButtonPress);
+
+    for (let j = 0; j < buttons.length; j++) {
+      const twoButtonPresses = press(oneButtonPress, buttons[j]);
+      found.add(twoButtonPresses);
+
+      for (let k = 0; k < buttons.length; k++) {
+        found.add(press(twoButtonPresses, buttons[k]));
+      }
+    }
+  }
+
+  return [...found].reduce((a, b) => a + b, 0);
+}
+
+function findAndPress(
+  startingValue: number,
+  alreadyFound: Set<number>,
+  buttons: Array<Button>,
+): Set<number> {
+  const newValues = new Set<number>();
+
+  for (const button of buttons) {
+    const newValue = press(startingValue, button);
+
+    if (alreadyFound.has(newValue)) {
+      continue;
+    }
+
+    if (newValue >= 10_000) {
+      continue;
+    }
+
+    newValues.add(newValue);
+  }
+
+  if (newValues.size === 0) {
+    return alreadyFound;
+  }
+
+  const newFound = newValues.union(alreadyFound);
+
+  return [...newValues].reduce(
+    (acc, value) => acc.union(findAndPress(value, acc, buttons)),
+    newFound,
+  );
+}
+
+function part2(buttons: Array<Button>): number {
+  const startingFound = new Set<number>();
+  startingFound.add(0);
+  return [
+    ...findAndPress(0, startingFound, buttons),
+  ].reduce((total, n) => total + n, 0);
+}
+
 console.log(part1(parseFile("./input.txt")));
+console.log(part2(parseFile("./input.txt")));
