@@ -1,3 +1,4 @@
+import * as r from "remeda";
 import * as fs from "fs";
 
 type Instruction = {
@@ -5,9 +6,33 @@ type Instruction = {
   to: Array<number>;
 };
 
-function buildGrid(
-  connections: Map<number, Set<number>>,
-): Array<Array<number>> {
+type Grid = Array<Array<number>>;
+
+function buildGrid(instructions: Array<Instruction>): Grid {
+  const connections = new Map<number, Set<number>>();
+
+  for (const instruction of instructions) {
+    let currentConnections = connections.get(instruction.from);
+
+    if (!currentConnections) {
+      currentConnections = new Set();
+      connections.set(instruction.from, currentConnections);
+    }
+
+    for (const connection of instruction.to) {
+      currentConnections.add(connection);
+
+      let connectionConnections = connections.get(connection);
+
+      if (!connectionConnections) {
+        connectionConnections = new Set();
+        connections.set(connection, connectionConnections);
+      }
+
+      connectionConnections.add(instruction.from);
+    }
+  }
+
   const grid = [];
 
   // Choose one corner randomly from all lights connected to only two other lights
@@ -74,35 +99,136 @@ function buildRow(
   return [row, nextRowStart];
 }
 
-function part1(instructions: Array<Instruction>): number {
-  const connections = new Map<number, Set<number>>();
+type Coordinates = { x: number; y: number };
 
-  for (const instruction of instructions) {
-    let currentConnections = connections.get(instruction.from);
+function flipX(grid: Grid): Grid {
+  return grid.map((row) => r.reverse(row));
+}
 
-    if (!currentConnections) {
-      currentConnections = new Set();
-      connections.set(instruction.from, currentConnections);
+function flipY(grid: Grid): Grid {
+  return r.reverse(grid);
+}
+
+function rotate(grid: Grid): Grid {
+  const newGrid = [];
+
+  for (let x = 0; x < grid[0].length; x++) {
+    const row = [];
+
+    for (let y = grid.length - 1; y >= 0; y--) {
+      row.push(grid[y][x]);
     }
 
-    for (const connection of instruction.to) {
-      currentConnections.add(connection);
-
-      let connectionConnections = connections.get(connection);
-
-      if (!connectionConnections) {
-        connectionConnections = new Set();
-        connections.set(connection, connectionConnections);
-      }
-
-      connectionConnections.add(instruction.from);
-    }
+    newGrid.push(row);
   }
 
-  const grid = buildGrid(connections);
+  return newGrid;
+}
 
+function allGridRotations(startingGrid: Grid): Array<Grid> {
+  return [
+    startingGrid,
+    flipX(startingGrid),
+    flipY(startingGrid),
+    flipX(flipY(startingGrid)),
+    rotate(startingGrid),
+    flipX(rotate(startingGrid)),
+    flipY(rotate(startingGrid)),
+    flipX(flipY(rotate(startingGrid))),
+    rotate(rotate(startingGrid)),
+    flipX(rotate(rotate(startingGrid))),
+    flipY(rotate(rotate(startingGrid))),
+    flipX(flipY(rotate(rotate(startingGrid)))),
+    rotate(rotate(rotate(startingGrid))),
+    flipX(rotate(rotate(rotate(startingGrid)))),
+    flipY(rotate(rotate(rotate(startingGrid)))),
+    flipX(flipY(rotate(rotate(rotate(startingGrid))))),
+  ];
+}
+
+function lightsMatch(
+  grid: Grid,
+  light1: Coordinates,
+  light2: Coordinates,
+  light3: Coordinates,
+): boolean {
+  const light1Actual = r
+    .range(0, grid[0].length)
+    .flatMap((x) => r.range(0, grid.length).map((y) => [x, y]))
+    .find(([x, y]) => grid[y][x] === 1)!;
+
+  const light2DistanceTo1 = {
+    x: light1.x - light2.x,
+    y: light1.y - light2.y,
+  };
+
+  const light3DistanceTo1 = {
+    x: light1.x - light3.x,
+    y: light1.y - light3.y,
+  };
+
+  const expectedLight2 = {
+    x: light1Actual[0] - light2DistanceTo1.x,
+    y: light1Actual[1] - light2DistanceTo1.y,
+  };
+  const expectedLight3 = {
+    x: light1Actual[0] - light3DistanceTo1.x,
+    y: light1Actual[1] - light3DistanceTo1.y,
+  };
+
+  if (
+    expectedLight2.x < 0 ||
+    expectedLight2.y < 0 ||
+    expectedLight2.x >= grid[0].length ||
+    expectedLight2.y >= grid.length ||
+    expectedLight3.x < 0 ||
+    expectedLight3.y < 0 ||
+    expectedLight3.x >= grid[0].length ||
+    expectedLight3.y >= grid.length
+  ) {
+    return false;
+  }
+
+  return (
+    grid[expectedLight2.y][expectedLight2.x] === 2 &&
+    grid[expectedLight3.y][expectedLight3.x] === 3
+  );
+}
+
+function part1(grid: Grid): number {
   const middleRow = grid[(grid.length - 1) / 2];
   return middleRow[(middleRow.length - 1) / 2];
+}
+
+function findCoordinatesInGrid(
+  grid: Grid,
+  wantedId: number,
+): readonly [number, number] | undefined {
+  return r
+    .range(0, grid[0].length)
+    .flatMap((x) => r.range(0, grid.length).map((y) => [x, y] as const))
+    .find(([x, y]) => grid[y][x] === wantedId);
+}
+
+function part2(grid: Grid, wantedId: number): [number, number] {
+  const light1Expected = { x: 47, y: 30 };
+  const light2Expected = { x: 29, y: 59 };
+  const light3Expected = { x: 56, y: 35 };
+
+  const adjustedGrid = allGridRotations(grid).find((gridRotation) =>
+    lightsMatch(gridRotation, light1Expected, light2Expected, light3Expected),
+  )!;
+
+  const light1InAdjustedGrid = findCoordinatesInGrid(adjustedGrid, 1)!;
+  const wantedLightInAdjustedGrid = findCoordinatesInGrid(
+    adjustedGrid,
+    wantedId,
+  )!;
+
+  return [
+    light1Expected.x - (light1InAdjustedGrid[0] - wantedLightInAdjustedGrid[0]),
+    light1Expected.y - (light1InAdjustedGrid[1] - wantedLightInAdjustedGrid[1]),
+  ];
 }
 
 function readFile(filePath: string): Array<Instruction> {
@@ -119,4 +245,7 @@ function readFile(filePath: string): Array<Instruction> {
     });
 }
 
-console.log(part1(readFile("./input.txt")));
+const grid = buildGrid(readFile("./input.txt"));
+
+console.log(part1(grid));
+console.log(part2(grid, 2026));
